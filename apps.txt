@@ -6,6 +6,10 @@
 # "#" ile başlayan satırlar ve boş satırlar atlanır. / Lines starting with "#" and blank lines are skipped.
 # "|" yoksa aynı metin iki dilde de gösterilir. / Without "|" the same text is shown in both languages.
 
+- Games -
+My new game to practice some words in Polish / plfuze003.html / Play and practice
+
+- Study -
 Polonyaca B1 Seviye Kelime Haznesi | Polish B1 Vocabulary / PolonceKart261121.html / B1 kelimeleri çalışmak için flash kart benzeri aplikasyon | Flashcard-style app for studying B1 vocabulary
 Polonyaca çoktan seçmeli B1 kelime testi | Polish B1 multiple-choice vocabulary test / kelimetesti-b1-v18-sesli.html / B1 sertifika sınavında gerekli kelimelerin testi | Test of the vocabulary needed for the B1 certificate exam
 Kelime dinle | Listen to words / slowka_okuyucu.html / Kelimeleri tercümeleri ile karışık sıra ile okur | Reads words aloud with their translations, in random order
