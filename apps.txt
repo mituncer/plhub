@@ -7,7 +7,7 @@
 # "|" yoksa aynı metin iki dilde de gösterilir. / Without "|" the same text is shown in both languages.
 
 - Games -
-My new game to practice some words in Polish / plfuze003.html / Play and practice
+Play and practice  / plfuze004.html / My new game to practice some words in Polish
 
 - Study -
 Polonyaca B1 Seviye Kelime Haznesi | Polish B1 Vocabulary / PolonceKart261121.html / B1 kelimeleri çalışmak için flash kart benzeri aplikasyon | Flashcard-style app for studying B1 vocabulary
