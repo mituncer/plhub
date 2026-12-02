@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Polish Verbs Rocket</title>
+<style>
+html,body{margin:0;height:100%;background:#050816;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:18px;font-weight:700;pointer-events:none;text-shadow:0 1px 4px #000}
+#ctl{display:flex;gap:6px}
+#ctl button{pointer-events:auto;font-size:18px;padding:4px 0;width:42px;border-radius:10px;border-width:1px;background:#0b1130}
+#pauseOv{top:56px}
+#stats{position:fixed;bottom:6px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;font-size:20px;font-weight:700;pointer-events:none;text-shadow:0 1px 4px #000}
+#heard{position:fixed;bottom:36px;left:0;right:0;text-align:center;font-size:18px;opacity:.85;pointer-events:none;min-height:24px;text-shadow:0 1px 4px #000;padding:0 10px}
+#typed{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:70%;max-width:360px;font-size:18px;padding:8px 12px;border-radius:10px;border:2px solid #fff;background:#0b1130;color:#fff;display:none}
+.overlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,8,22,.9);text-align:center;padding:24px;gap:14px}
+.overlay h1{margin:0;font-size:34px}
+.overlay p{margin:0;max-width:420px;font-size:18px;line-height:1.4;opacity:.92}
+.overlay small{max-width:420px;opacity:.7;font-size:14px;line-height:1.4}
+button{font-size:22px;padding:14px 34px;border-radius:14px;border:2px solid #fff;background:#1d3cff;color:#fff;font-weight:700}
+button:active{transform:scale(.96)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">Score: 0</span><span id="lvl">Level 1</span><span id="ctl"><button id="pauseBtn" aria-label="Pause">⏸</button><button id="restartBtn" aria-label="Restart">↻</button><button id="closeBtn" aria-label="Close">✕</button></span></div>
+<div id="stats"><span id="ok">Correct ✔ 0</span><span id="bad">Wrong ✘ 0</span></div>
+<input id="typed" type="text" placeholder="Type + Enter" autocomplete="off" autocapitalize="off">
+<div id="heard"></div>
+
+<div class="overlay" id="menu" style="display:flex">
+  <h1>🚀 Polish Verbs</h1>
+  <p>Pictures of actions fall from above. Say the Polish verb for each action out loud. Say it right and it explodes and you score.</p>
+  <p>The game never ends. A verb you miss is shown and spoken as it explodes, and comes back after two other words. The imperfective or perfective form both count.</p>
+  <button id="startBtn">Start</button>
+  <small>Version 001</small>
+  <small id="note"></small>
+</div>
+
+<div class="overlay" id="pauseOv">
+  <h1>Paused</h1>
+  <button id="resumeBtn">Resume</button>
+</div>
+
+<div class="overlay" id="closedOv">
+  <h1>Closed</h1>
+  <p>You can close this tab now.</p>
+  <button id="againBtn">Start again</button>
+</div>
+
+<script>
+//#PURE-START
+const WORDS=[
+ {e:'😴',p:'spać',strict:1,alt:['zasnąć']},{e:'🏃',p:'biegać',alt:['biec']},{e:'🚶',p:'chodzić',alt:['iść']},
+ {e:'🍽️',p:'jeść',alt:['zjeść']},{e:'🥤',p:'pić',alt:['wypić']},{e:'📖',p:'czytać',alt:['przeczytać']},
+ {e:'✍️',p:'pisać',alt:['napisać']},{e:'🏊',p:'pływać',alt:['płynąć']},{e:'🚗',p:'jechać',alt:['jeździć']},
+ {e:'🍳',p:'gotować',alt:['ugotować']},{e:'🧹',p:'sprzątać',alt:['posprzątać']},{e:'🛒',p:'kupować',alt:['kupić']},
+ {e:'💰',p:'płacić',alt:['zapłacić']},{e:'🎵',p:'śpiewać',alt:['zaśpiewać']},{e:'💃',p:'tańczyć',alt:['zatańczyć']},
+ {e:'🗣️',p:'mówić',alt:['powiedzieć']},{e:'🎧',p:'słuchać',alt:['posłuchać']},{e:'👂',p:'słyszeć',alt:['usłyszeć']},
+ {e:'👀',p:'patrzeć',alt:['popatrzeć','zobaczyć']},{e:'📺',p:'oglądać',alt:['obejrzeć']},
+ {e:'😂',p:'śmiać się',alt:['śmiać']},{e:'😭',p:'płakać'},{e:'😊',p:'uśmiechać się',alt:['uśmiechać','uśmiechnąć się']},
+ {e:'🎮',p:'grać',strict:1,alt:['zagrać']},{e:'📞',p:'dzwonić',alt:['zadzwonić']},{e:'🚪',p:'otwierać',alt:['otworzyć']},
+ {e:'🔒',p:'zamykać',alt:['zamknąć']},{e:'🧼',p:'myć',alt:['umyć']},{e:'✂️',p:'obcinać',alt:['ciąć']},
+ {e:'🎨',p:'malować',alt:['namalować']},{e:'📷',p:'fotografować'},{e:'🎁',p:'dawać',alt:['dać']},
+ {e:'🤲',p:'brać',strict:1,alt:['wziąć']},{e:'🤔',p:'myśleć',alt:['pomyśleć']},{e:'🙋',p:'pytać',alt:['zapytać']},
+ {e:'💬',p:'rozmawiać',alt:['porozmawiać']},{e:'🙏',p:'prosić',alt:['poprosić']},{e:'❤️',p:'kochać',strict:1,alt:['pokochać']},
+ {e:'⏳',p:'czekać',alt:['zaczekać','poczekać']},{e:'🔍',p:'szukać',alt:['znaleźć']},{e:'🌱',p:'rosnąć',alt:['urosnąć']},
+ {e:'🌧️',p:'padać'},{e:'🏋️',p:'ćwiczyć',alt:[]},{e:'🧗',p:'wspinać się',alt:['wspinać']},
+ {e:'🏠',p:'mieszkać',alt:['zamieszkać']},{e:'💼',p:'pracować',alt:['popracować']},
+ {e:'📚',p:'uczyć się',alt:['uczyć','nauczyć się']},{e:'✈️',p:'latać',alt:['lecieć']},
+ {e:'🪑',p:'siedzieć',alt:['usiąść']},{e:'🧍',p:'stać',strict:1,alt:['stanąć']},{e:'🦘',p:'skakać',alt:['skoczyć']},
+ {e:'⚽',p:'kopać',strict:1,alt:['kopnąć']},{e:'🛠️',p:'naprawiać',alt:['naprawić']},{e:'🧠',p:'rozumieć',alt:['zrozumieć']},
+ {e:'🔢',p:'liczyć',alt:['policzyć']},{e:'🏆',p:'wygrywać',alt:['wygrać']},{e:'⏰',p:'budzić się',alt:['obudzić się','budzić']}
+];
+const norm=s=>String(s).toLowerCase().replace(/ó/g,'u').replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m)return n; if(!n)return m;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    prev=cur;
+  }
+  return prev[n];
+}
+function phon(x){
+  return x.replace(/rz/g,'z').replace(/ch/g,'h').replace(/w/g,'v')
+    .replace(/b$/,'p').replace(/d$/,'t').replace(/g$/,'k').replace(/z$/,'s').replace(/v$/,'f');
+}
+function matches(word,token){
+  const tp=phon(token);
+  for(const nm of [word.p,...(word.alt||[])].map(norm)){
+    const np=phon(nm);
+    if(tp===np)return true;
+    const L=np.length,allowed=word.strict?0:(L>=8?2:(L>=4?1:0));
+    if(allowed&&Math.abs(tp.length-L)<=allowed&&lev(np,tp)<=allowed)return true;
+  }
+  return false;
+}
+//#PURE-END
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1,stars=[];
+function resize(){
+  dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  stars=[];
+  for(let i=0;i<110;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random(),ph:Math.random()*6.28});
+}
+addEventListener('resize',resize);resize();
+
+let state='menu',paused=false,score=0,okN=0,badN=0,kills=0,level=1,retry=[];
+let objs=[],parts=[],beams=[],pops=[],bag=[],spawnT=0,shake=0,t=0,lastT=0;
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let autoPaused=false,rec=null,consumed={},micOK=!!SR,typedN=0;
+
+function itemSize(){return Math.max(54,Math.min(92,W*0.15));}
+function rocketH(){return Math.max(38,Math.min(60,H*0.062));}
+function rocketPos(){return {x:W/2,y:H-66};}
+function rocketTop(){return rocketPos().y-rocketH();}
+function speed(){return H*Math.min(0.11,0.06+0.006*(level-1));}
+function interval(){return Math.max(1.8,3.4-0.15*(level-1));}
+function maxActive(){return Math.min(5,3+Math.floor(level/3));}
+
+function nextWord(){
+  let w=null;
+  const r=retry.findIndex(x=>x.left<=0&&!objs.some(o=>o.w===x.w));
+  if(r>=0){w=retry[r].w;retry.splice(r,1);}
+  else{
+    if(!bag.length){bag=WORDS.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}}
+    for(let k=0;k<bag.length;k++){
+      const c=WORDS[bag[k]];
+      if(!objs.some(o=>o.w===c)&&!retry.some(x=>x.w===c)){w=c;bag.splice(k,1);break;}
+    }
+  }
+  if(w)retry.forEach(x=>x.left--);
+  return w;
+}
+function spawn(){
+  if(objs.length>=maxActive())return;
+  const w=nextWord();if(!w)return;
+  const s=itemSize();let x=0;
+  for(let k=0;k<12;k++){
+    x=s+Math.random()*(W-2*s);
+    if(!objs.some(o=>o.y<s*2.2&&Math.abs(o.bx-x)<s*1.3))break;
+  }
+  objs.push({w,bx:x,x,y:-s,ph:Math.random()*6.28,dead:false});
+}
+
+function processAlts(alts,idx){
+  const c=consumed[idx]||(consumed[idx]={});
+  const toks=alts.map(a=>{const t=norm(a).split(' ').filter(Boolean);const c=[...t];for(let i=0;i<t.length-1;i++)c.push(t[i]+' '+t[i+1]);return c;});
+  const order=objs.filter(o=>!o.dead).sort((a,b)=>b.y-a.y);
+  for(const o of order){
+    const key=o.w.p;let occ=0;
+    for(const tk of toks){let n=0;for(const x of tk)if(matches(o.w,x))n++;if(n>occ)occ=n;}
+    if(occ>(c[key]||0)){c[key]=occ;hit(o);}
+  }
+}
+
+function speak(txt){
+  try{
+    const u=new SpeechSynthesisUtterance(txt);u.lang='pl-PL';u.rate=0.85;
+    const v=(speechSynthesis.getVoices()||[]).find(x=>/^pl/i.test(x.lang));if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(_){}
+}
+try{speechSynthesis.getVoices();}catch(_){}
+function hit(o){
+  o.dead=true;score+=10;kills++;okN++;
+  const nl=1+Math.floor(kills/10);
+  if(nl!==level){level=nl;pops.push({x:W/2,y:H*0.3,t:0,txt:'Level '+level,big:true});}
+  const p=rocketPos();
+  beams.push({x1:p.x,y1:rocketTop(),x2:o.x,y2:o.y,t:0});
+  explode(o.x,o.y,30,['#ffd93b','#ff9f1c','#ffffff','#7fd3ff']);
+  pops.push({x:o.x,y:o.y,t:0,txt:'+10'});
+  updHUD();
+}
+function explode(x,y,n,cols){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*6.283,v=60+Math.random()*260;
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0,max:0.5+Math.random()*0.5,r:2+Math.random()*4,c:cols[Math.floor(Math.random()*cols.length)]});
+  }
+}
+function miss(o){
+  o.dead=true;badN++;shake=0.35;retry.push({w:o.w,left:2});speak(o.w.p);
+  explode(o.x,o.y,18,['#cccccc','#ffffff','#8899aa']);
+  pops.push({x:o.x,y:Math.min(o.y,rocketTop()-itemSize()*0.9),t:0,txt:o.w.p,word:true,dur:2.2});
+  updHUD();
+}
+function updHUD(){
+  $('score').textContent='Score: '+score;
+  $('lvl').textContent='Level '+level;
+  $('ok').textContent='Correct ✔ '+okN;
+  $('bad').textContent='Wrong ✘ '+badN;
+}
+
+/* --- speech --- */
+function startRec(){
+  if(!SR)return;
+  try{if(rec){rec.onend=null;rec.abort();}}catch(_){}
+  rec=new SR();rec.lang='pl-PL';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+  rec.onstart=()=>{consumed={};};
+  rec.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i],alts=[];
+      for(let j=0;j<r.length;j++)alts.push(r[j].transcript);
+      $('heard').textContent='🎤 '+alts[0];
+      if(state==='play'&&!paused)processAlts(alts,i);
+    }
+  };
+  rec.onerror=ev=>{
+    if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){
+      micOK=false;$('heard').textContent=(location.protocol==='https:')?'Microphone permission denied. Allow the microphone for this site in browser settings.':'File opened directly. Open it from an https site to use the microphone.';showTyped();
+    }
+  };
+  rec.onend=()=>{if(state==='play'&&!paused&&micOK)setTimeout(()=>{try{rec.start()}catch(_){}},200);};
+  try{rec.start();}catch(_){}
+}
+function stopRec(){try{if(rec){rec.onend=null;rec.abort();}}catch(_){}}
+function showTyped(){$('typed').style.display='block';}
+$('typed').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    const v=e.target.value;e.target.value='';
+    if(v&&state==='play'&&!paused)processAlts([v],'typed'+(++typedN));
+  }
+});
+
+/* --- flow --- */
+function startGame(){
+  score=0;okN=0;badN=0;retry=[];kills=0;level=1;objs=[];parts=[];beams=[];pops=[];bag=[];shake=0;
+  state='play';paused=false;autoPaused=false;spawnT=interval();
+  $('menu').style.display='none';$('pauseOv').style.display='none';$('closedOv').style.display='none';$('pauseBtn').textContent='⏸';
+  $('heard').textContent='';updHUD();spawn();
+  if(SR)startRec();else{showTyped();$('heard').textContent='No speech recognition in this browser. You can type instead.';}
+  lastT=performance.now();
+}
+$('startBtn').onclick=startGame;
+$('note').textContent=SR?'Chrome asks for microphone permission and needs internet for speech recognition.':'No speech recognition in this browser. Use Chrome.';
+function setPaused(on){
+  if(state!=='play'||paused===on)return;
+  paused=on;autoPaused=false;
+  $('pauseOv').style.display=on?'flex':'none';
+  $('pauseBtn').textContent=on?'▶':'⏸';
+  if(on){stopRec();try{speechSynthesis.cancel();}catch(_){}}
+  else{lastT=performance.now();if(SR&&micOK)startRec();}
+}
+$('pauseBtn').onclick=()=>setPaused(!paused);
+$('resumeBtn').onclick=()=>setPaused(false);
+$('restartBtn').onclick=startGame;
+$('againBtn').onclick=startGame;
+$('closeBtn').onclick=()=>{
+  state='menu';paused=false;stopRec();
+  try{speechSynthesis.cancel();}catch(_){}
+  $('pauseOv').style.display='none';$('closedOv').style.display='flex';
+  try{window.close();}catch(_){}
+};
+document.addEventListener('visibilitychange',()=>{
+  if(state!=='play')return;
+  if(document.hidden){if(!paused){paused=true;autoPaused=true;stopRec();}}
+  else if(autoPaused){autoPaused=false;paused=false;lastT=performance.now();if(SR&&micOK)startRec();}
+});
+
+/* --- update / draw --- */
+function update(dt){
+  t+=dt;
+  for(const s of stars){s.y+=(8+s.z*40)*dt;if(s.y>H){s.y=0;s.x=Math.random()*W;}}
+  if(state!=='play')return;
+  spawnT-=dt;
+  if(spawnT<=0){spawn();spawnT=interval();}
+  const v=speed(),top=rocketTop(),s=itemSize();
+  for(const o of objs){
+    if(o.dead)continue;
+    o.y+=v*dt;o.bx+=(W/2-o.bx)*0.04*dt;o.x=o.bx+Math.sin(t*1.2+o.ph)*10;
+    if(o.y+s*0.45>=top){miss(o);}
+    else if(o.y>H+s){o.dead=true;}
+  }
+  objs=objs.filter(o=>!o.dead);
+  if(shake>0)shake-=dt;
+}
+function drawRocket(){
+  const p=rocketPos(),sc=rocketH()/100;
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(sc,sc);
+  const fl=18+Math.random()*20;
+  ctx.fillStyle='#ff9f1c';ctx.beginPath();ctx.moveTo(-9,0);ctx.quadraticCurveTo(0,fl*1.7,9,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffe66b';ctx.beginPath();ctx.moveTo(-5,0);ctx.quadraticCurveTo(0,fl*1.1,5,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3b6bff';
+  ctx.beginPath();ctx.moveTo(-20,-42);ctx.lineTo(-40,-2);ctx.lineTo(-20,-12);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(20,-42);ctx.lineTo(40,-2);ctx.lineTo(20,-12);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#556';ctx.fillRect(-10,-12,20,12);
+  const g=ctx.createLinearGradient(-24,0,24,0);g.addColorStop(0,'#cfd6e6');g.addColorStop(.5,'#ffffff');g.addColorStop(1,'#aeb8d0');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,-100);ctx.bezierCurveTo(24,-80,25,-50,20,-12);ctx.lineTo(-20,-12);ctx.bezierCurveTo(-25,-50,-24,-80,0,-100);ctx.fill();
+  ctx.fillStyle='#3b6bff';ctx.beginPath();ctx.moveTo(0,-100);ctx.bezierCurveTo(11,-92,16,-84,17,-76);ctx.lineTo(-17,-76);ctx.bezierCurveTo(-16,-84,-11,-92,0,-100);ctx.fill();
+  ctx.fillStyle='#7fd3ff';ctx.strokeStyle='#333';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(0,-55,9,0,6.283);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#02030c');g.addColorStop(.6,'#0a0f2e');g.addColorStop(1,'#1a1250');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-.5)*10,(Math.random()-.5)*10);
+  for(const s of stars){
+    ctx.globalAlpha=0.4+0.6*Math.abs(Math.sin(t*1.5+s.ph));
+    ctx.fillStyle='#fff';const r=0.6+s.z*1.6;ctx.fillRect(s.x,s.y,r,r);
+  }
+  ctx.globalAlpha=1;
+  const s=itemSize();
+  ctx.font=s+'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const o of objs){
+    ctx.save();ctx.translate(o.x,o.y);ctx.rotate(Math.sin(t*1.5+o.ph)*0.2);
+    ctx.fillText(o.w.e,0,0);ctx.restore();
+  }
+  for(const b of beams){
+    ctx.globalAlpha=Math.max(0,1-b.t/0.18);
+    ctx.strokeStyle='#bfefff';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(b.x1,b.y1);ctx.lineTo(b.x2,b.y2);ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  for(const p of parts){
+    ctx.globalAlpha=Math.max(0,1-p.life/p.max);ctx.fillStyle=p.c;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  drawRocket();
+  ctx.textAlign='center';
+  for(const p of pops){
+    const dur=p.dur||(p.big?1.4:0.9);
+    ctx.globalAlpha=p.word?Math.min(1,(dur-p.t)/0.5):Math.max(0,1-p.t/dur);
+    ctx.font='700 '+(p.word?38:p.big?40:26)+'px system-ui,sans-serif';
+    let px=p.x;
+    if(p.word){const w=ctx.measureText(p.txt).width;px=Math.max(w/2+10,Math.min(W-w/2-10,p.x));
+      ctx.lineWidth=7;ctx.strokeStyle='#000';ctx.strokeText(p.txt,px,p.y);}
+    ctx.fillStyle=p.word?'#ffe66b':'#fff';
+    ctx.fillText(p.txt,px,p.word?p.y:p.y-p.t*(p.big?20:50));
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+function tickFx(dt){
+  for(const p of parts){p.life+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.97;p.vy*=0.97;}
+  parts=parts.filter(p=>p.life<p.max);
+  for(const b of beams)b.t+=dt;beams=beams.filter(b=>b.t<0.18);
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<(p.dur||(p.big?1.4:0.9)));
+}
+function loop(now){
+  const dt=Math.min(0.05,(now-lastT)/1000||0);lastT=now;
+  if(!paused){update(dt);tickFx(dt);}
+  draw();
+  requestAnimationFrame(loop);
+}
+updHUD();lastT=performance.now();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
